@@ -1,0 +1,28 @@
+securebootenum() {
+
+  EFI_STATUS
+  Securebootenum() {
+
+    EFI_STATUS  Status;
+    UINT8       SecureBootMode = 0;
+    UINTN       DataSize = 0;
+
+    Status = gRT->GetVariable(L"SecureBoot", &gEfiGlobalVariableGuid, NULL, DataSize, NULL);
+    if (Status != EFI_BUFFER_TOO_SMALL) {
+      return EFI_OUT_OF_RESOURCES;
+    }
+
+    DataBuffer = AllocatePool(DataSize);
+    if (DataBuffer == NULL) {
+      return Status;
+
+      Status = gRT->GetVariable(L"SecureBoot", &gEfiGlobalVariableGuid, NULL, DataSize, DataBuffer);
+
+      if (DataBuffer == 1) {
+        Print(L"SecureBoot is enabled");
+      } else {
+        Print(L"SecureBoot is disabled");
+      }
+  }
+
+}
