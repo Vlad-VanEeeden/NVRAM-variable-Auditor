@@ -1,9 +1,88 @@
-dbenum() {
-  ///integrate after all fucntions are done
+#include <Uefi.h>
+#include <Guid/ImageAuthentication.h>
+#include <Library/UefiLib.h>
+#include <Library/UefiBootServicesTableLib.h>
+#include <Library/UefiRuntimeServicesTableLib.h>
+#include <Library/MemoryAllocationLib.h>
+#include <Library/BaseCryptLib.h>
+#include <Library/BaseMemoryLib.h>        
+
+EFI_STATUS
+EFIAPI
+EntryPoint(
+  IN EFI_HANDLE        ImageHandle,
+  IN EFI_SYSTEM_TABLE* SystemTable
+);
+
+STATIC
+BOOLEAN
+IsInBaseline(
+  IN CONST UINT8 * CertData,
+  IN UINTN        CertSize
+)
+{
+  UINT8  Digest[32];
+  UINTN  i;
+
+  if (!Sha256HashAll(CertData, CertSize, Digest)) {
+    return FALSE;
+  }
+
+  for (i = 0; i < DbBaselineCount; i++) {
+    if (CompareMem(Digest, DbBaseline[i], 32) == 0) {
+      return TRUE;
+    }
+  }
+  return FALSE;
+}
+
+EFI_STATUS
+dbenum(
+  UINTN* EntryCount
+)
+{
 
 
-  // Mirrors the $DBCerts array from the PowerShell script
-// SHA256 hashes of the DER-encoded cert data for each known good db cert
+  EFI_STATUS          Status;
+  UINT32              Attributes;
+  UINTN               DataSize;
+  VOID* DataBuffer;
+  EFI_SIGNATURE_LIST* SigList;
+  UINTN               Remaining;
+  UINTN               Count;
+  UINTN               i;
+  UINTN               SigCount;
+  UINT8* SigData;
+  UINTN               HeaderSize;
+  UINTN               SubjectSize;
+  UINT8* Subject;
+  UINT8* CertData;
+  UINTN               CertSize;
+  EFI_SIGNATURE_DATA* Entry;
+  // FIX 3: KnownCount and UnknownCount were used but never declared.
+  UINTN               KnownCount;
+  UINTN               UnknownCount;
+
+  Attributes = 0;
+  DataSize = 0;
+  DataBuffer = NULL;
+  SigList = NULL;
+  Remaining = 0;
+  Count = 0;
+  i = 0;
+  SigCount = 0;
+  SigData = NULL;
+  HeaderSize = 0;
+  SubjectSize = 0;
+  Subject = NULL;
+  CertData = NULL;
+  CertSize = 0;
+  Entry = NULL;
+  KnownCount = 0;
+  UnknownCount = 0;
+
+  *EntryCount = 0;
+
   STATIC CONST UINT8 DbBaseline[][32] = {
     // Microsoft Windows Production PCA 2011
     {
@@ -42,38 +121,102 @@ dbenum() {
     }
   };
 
-  if (IsInBaseLine(CertData, CertSize)) {
-    Print(L"db: [OK] Cert is in baseline\n");
-    KnownCount++;
-  } else {
-    SubjectSize = 0;
-    X509GetSubjectName(CertData, CertSize, NULL, &SubjectSize);
-    Subject = AllocatePool(SubjectSize); 
-    if (Subject != NULL) {
-      if (X509GetSubjectName(CertData, CertSize, Subject, &SubjectSize)) {
-        Print(L"Unkown Subject\n");
-      }
-      FreePool(Subject);
-      Subject = NULL;
-    }
-    UnknownCount++;
+  STATIC CONST UINTN DbBaselineCount = sizeof(DbBaseline) / sizeof(DbBaseline[0]);
 
-    if (UnknownCount > 0) {
-      Print(L"db: [ALERT] %d unknown cert(s) found — rogue additions detected\n", UnknownCount);
-    }
+  // First call is needed to get the buffer size
 
-    if (KnownCount != DbBaselineCount) {
-      Print(L"db: [ALERT] Expected %d baseline certs, found %d\n", DbBaselineCount, KnownCount);
-    }
+  Status = gRT->GetVariable(L"db", gEfiImageSecurityDatabaseGuid, &Attributes, &DataSize, NULL);
+  if (Status != EFI_BUFFER_TOO_SMALL) {
+    return Status;
+  }
 
-    if (KnownCount == DbBaselineCount && UnknownCount == 0) {
-      Print(L"db: [OK] All %d baseline certs present, no unknown entries\n", DbBaselineCount);
-    }
+  DataBuffer = AllocatePool(DataSize);
+  if (DataBuffer == NULL) {
+    return EFI_OUT_OF_RESOURCES;
+  }
 
-    *EntryCount = Count;
-
+  // Second call actually revetrieves the data from the GetVariable function 
+  Status = gRT->GetVariable(L"db", gEfiImageSecurityDatabaseGuid, &Attributes, &DataSize, DataBuffer);
+  if (EFI_ERROR(Status)) {
     FreePool(DataBuffer);
-    return EFI_SUCCESS;
+    return Status;
   }
 
+
+  // Parse signature lists
+  SigList = (EFI_SIGNATURE_LIST*)DataBuffer; //casts SigList to point into the direct of the signature list in the data buffer
+  Remaining = DataSize;
+
+  while (Remaining >= sizeof(EFI_SIGNATURE_LIST)) {
+
+    // Validity check
+    if (SigList->SignatureListSize < sizeof(EFI_SIGNATURE_LIST) ||
+      SigList->SignatureListSize > Remaining)
+    {
+      break;
+    }
+
+    // HeaderSize = fixed struct + optional extra header bytes
+    //its kinda confusing because you would think that it HeaderSize = sizeof(EFI_SIGNATURE_LIST - the headear size
+    //but beacuse the signature header size variable isn't part of the fixed struct is why it's added
+    HeaderSize = sizeof(EFI_SIGNATURE_LIST) + SigList->SignatureHeaderSize;
+
+    // Count signatures in this list
+    if (SigList->SignatureListSize > HeaderSize && SigList->SignatureSize > 0) {
+      SigCount = (SigList->SignatureListSize - HeaderSize) / SigList->SignatureSize;
+      Count += SigCount;
+    }
+    else {
+      SigCount = 0;
+    }
+
+    // Signature data starts immediately after the header
+    SigData = (UINT8*)SigList + HeaderSize;
+
+    for (i = 0; i < SigCount; i++) {
+      Entry = (EFI_SIGNATURE_DATA*)SigData;
+      CertData = Entry->SignatureData;
+      CertSize = SigList->SignatureSize - sizeof(EFI_GUID);
+
+      if (IsInBaseline(CertData, CertSize)) {
+        Print(L"db: [OK] Cert is in baseline\n");
+        KnownCount++;
+      }
+      else {
+        SubjectSize = 0;
+        X509GetSubjectName(CertData, CertSize, NULL, &SubjectSize);
+        Subject = AllocatePool(SubjectSize);
+        if (Subject != NULL) {
+          if (X509GetSubjectName(CertData, CertSize, Subject, &SubjectSize)) {
+            Print(L"Unkown Subject\n");
+          }
+          FreePool(Subject);
+          Subject = NULL;
+        }
+        UnknownCount++;
+
+      }
+
+      SigData += SigList->SignatureSize;
+    }
+    Remaining -= SigList->SignatureListSize;
+    SigList = (EFI_SIGNATURE_LIST*)((UINT8*)SigList + SigList->SignatureListSize);
+
   }
+  if (UnknownCount > 0) {
+    Print(L"db: [ALERT] %d unknown cert(s) found — rogue additions detected\n", UnknownCount);
+  }
+
+  if (KnownCount != DbBaselineCount) {
+    Print(L"db: [ALERT] Expected %d baseline certs, found %d\n", DbBaselineCount, KnownCount);
+  }
+
+  if (KnownCount == DbBaselineCount && UnknownCount == 0) {
+    Print(L"db: [OK] All %d baseline certs present, no unknown entries\n", DbBaselineCount);
+  }
+
+  *EntryCount = Count;
+
+  FreePool(DataBuffer);
+  return EFI_SUCCESS;
+}
