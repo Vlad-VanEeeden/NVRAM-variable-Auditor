@@ -5,7 +5,7 @@
 #include <Library/UefiRuntimeServicesTableLib.h>
 #include <Library/MemoryAllocationLib.h>
 #include <Library/BaseCryptLib.h>
-#include <Library/BaseMemoryLib.h>        
+#include <Library/BaseMemoryLib.h>
 
 EFI_STATUS
 EFIAPI
@@ -13,6 +13,64 @@ EntryPoint(
   IN EFI_HANDLE        ImageHandle,
   IN EFI_SYSTEM_TABLE* SystemTable
 );
+
+
+STATIC CONST UINT8 MsKek2023SubjectIssuerDer[] = {
+  0x30, 0x5C, 0x31, 0x0B, 0x30, 0x09, 0x06, 0x03, 0x55, 0x04, 0x06, 0x13,
+  0x02, 0x55, 0x53, 0x31, 0x1E, 0x30, 0x1C, 0x06, 0x03, 0x55, 0x04, 0x0A,
+  0x13, 0x15, 0x4D, 0x69, 0x63, 0x72, 0x6F, 0x73, 0x6F, 0x66, 0x74, 0x20,
+  0x43, 0x6F, 0x72, 0x70, 0x6F, 0x72, 0x61, 0x74, 0x69, 0x6F, 0x6E, 0x31,
+  0x2D, 0x30, 0x2B, 0x06, 0x03, 0x55, 0x04, 0x03, 0x13, 0x24, 0x4D, 0x69,
+  0x63, 0x72, 0x6F, 0x73, 0x6F, 0x66, 0x74, 0x20, 0x43, 0x6F, 0x72, 0x70,
+  0x6F, 0x72, 0x61, 0x74, 0x69, 0x6F, 0x6E, 0x20, 0x4B, 0x45, 0x4B, 0x20,
+  0x32, 0x4B, 0x20, 0x43, 0x41, 0x20, 0x32, 0x30, 0x32, 0x33
+};
+
+STATIC CONST UINT8 MsKek2011SubjectIssuerDer[] = {
+  0x30, 0x81, 0x80, 0x31, 0x0B, 0x30, 0x09, 0x06, 0x03, 0x55, 0x04, 0x06,
+  0x13, 0x02, 0x55, 0x53, 0x31, 0x13, 0x30, 0x11, 0x06, 0x03, 0x55, 0x04,
+  0x08, 0x13, 0x0A, 0x57, 0x61, 0x73, 0x68, 0x69, 0x6E, 0x67, 0x74, 0x6F,
+  0x6E, 0x31, 0x10, 0x30, 0x0E, 0x06, 0x03, 0x55, 0x04, 0x07, 0x13, 0x07,
+  0x52, 0x65, 0x64, 0x6D, 0x6F, 0x6E, 0x64, 0x31, 0x1E, 0x30, 0x1C, 0x06,
+  0x03, 0x55, 0x04, 0x0A, 0x13, 0x15, 0x4D, 0x69, 0x63, 0x72, 0x6F, 0x73,
+  0x6F, 0x66, 0x74, 0x20, 0x43, 0x6F, 0x72, 0x70, 0x6F, 0x72, 0x61, 0x74,
+  0x69, 0x6F, 0x6E, 0x31, 0x2A, 0x30, 0x28, 0x06, 0x03, 0x55, 0x04, 0x03,
+  0x13, 0x21, 0x4D, 0x69, 0x63, 0x72, 0x6F, 0x73, 0x6F, 0x66, 0x74, 0x20,
+  0x43, 0x6F, 0x72, 0x70, 0x6F, 0x72, 0x61, 0x74, 0x69, 0x6F, 0x6E, 0x20,
+  0x4B, 0x45, 0x4B, 0x20, 0x43, 0x41, 0x20, 0x32, 0x30, 0x31, 0x31
+};
+
+STATIC CONST UINT8 KEK2023Serial[] = {
+  0x33, 0x00, 0x00, 0x00, 0x13, 0x14, 0x16, 0xB8, 0x61, 0x6D, 0x82, 0x82,
+  0x4B, 0x00, 0x00, 0x00, 0x00, 0x00, 0x13
+};
+
+STATIC CONST UINT8 KEK2023NotBefore[] = "230112000000Z";
+STATIC CONST UINT8 KEK2023NotAfter[] = "250112000000Z";
+
+
+STATIC
+BOOLEAN
+IsKnownKekName(
+  IN  UINT8* NameDer,
+  IN  UINTN     NameDerSize,
+  OUT BOOLEAN* MatchedIs2023
+)
+{
+  if (NameDerSize == sizeof(MsKek2023SubjectIssuerDer) &&
+    CompareMem(NameDer, MsKek2023SubjectIssuerDer, NameDerSize) == 0) {
+    *MatchedIs2023 = TRUE;
+    return TRUE;
+  }
+
+  if (NameDerSize == sizeof(MsKek2011SubjectIssuerDer) &&
+    CompareMem(NameDer, MsKek2011SubjectIssuerDer, NameDerSize) == 0) {
+    *MatchedIs2023 = FALSE;
+    return TRUE;
+  }
+
+  return FALSE;
+}
 
 EFI_STATUS
 kekenum(
@@ -45,12 +103,13 @@ kekenum(
   UINTN               ToSize = 0;
   UINT8* From = NULL;
   UINT8* To = NULL;
+  BOOLEAN             SubjectOk = FALSE;
+  BOOLEAN             IssuerOk = FALSE;
+  BOOLEAN             Is2023 = FALSE;
 
   *EntryCount = 0;
 
-
   // First call is needed to get the buffer size
-
   Status = gRT->GetVariable(L"KEK", &gEfiGlobalVariableGuid, &Attributes, &DataSize, NULL);
   if (Status != EFI_BUFFER_TOO_SMALL) {
     return Status;
@@ -61,16 +120,15 @@ kekenum(
     return EFI_OUT_OF_RESOURCES;
   }
 
-  // Second call actually revetrieves the data from the GetVariable function 
+  // Second call actually retrieves the data from the GetVariable function
   Status = gRT->GetVariable(L"KEK", &gEfiGlobalVariableGuid, &Attributes, &DataSize, DataBuffer);
   if (EFI_ERROR(Status)) {
     FreePool(DataBuffer);
     return Status;
   }
 
-
   // Parse signature lists
-  SigList = (EFI_SIGNATURE_LIST*)DataBuffer; //casts SigList to point into the direct of the signature list in the data buffer
+  SigList = (EFI_SIGNATURE_LIST*)DataBuffer;
   Remaining = DataSize;
 
   while (Remaining >= sizeof(EFI_SIGNATURE_LIST)) {
@@ -82,9 +140,6 @@ kekenum(
       break;
     }
 
-    // HeaderSize = fixed struct + optional extra header bytes
-    //its kinda confusing because you would think that it HeaderSize = sizeof(EFI_SIGNATURE_LIST - the headear size
-    //but beacuse the signature header size variable isn't part of the fixed struct is why it's added
     HeaderSize = sizeof(EFI_SIGNATURE_LIST) + SigList->SignatureHeaderSize;
 
     // Count signatures in this list
@@ -109,92 +164,75 @@ kekenum(
         X509Cert = NULL;
         if (X509ConstructCertificate(CertData, CertSize, (UINT8**)&X509Cert)) {
 
-          //Get subject name function 
+          SubjectOk = FALSE;
+          IssuerOk = FALSE;
+
+          // ---- Subject check ----
           SubjectSize = 0;
           X509GetSubjectName(CertData, CertSize, NULL, &SubjectSize);
-
-          Subject = AllocatePool(SubjectSize); //allocate more space similar to the GetVariable() function 
+          Subject = AllocatePool(SubjectSize);
           if (Subject != NULL) {
             if (X509GetSubjectName(CertData, CertSize, Subject, &SubjectSize)) {
-              if (AsciiStrnCmp((CHAR8*)Subject, "CN=Microsoft Corporation KEK CA 2023", SubjectSize) == 0) {
-                Print(L"Valid Subject\n");
-              }
-              else {
-                Print(L"Invalid Subject\n");
-              }
+              SubjectOk = IsKnownKekName(Subject, SubjectSize, &Is2023);
+              Print(SubjectOk ? L"Valid Subject\n" : L"Invalid Subject\n");
             }
             FreePool(Subject);
             Subject = NULL;
           }
 
-          //get issuer function 
+          // ---- Issuer check ----
           CertIssuerSize = 0;
           X509GetIssuerName(CertData, CertSize, NULL, &CertIssuerSize);
-
           CertIssuer = AllocatePool(CertIssuerSize);
           if (CertIssuer != NULL) {
             if (X509GetIssuerName(CertData, CertSize, CertIssuer, &CertIssuerSize)) {
-              if (AsciiStrnCmp((CHAR8*)CertIssuer, "CN=Microsoft Corporation Third Party Marketplace Root 2023, O=Microsoft Corporation, C=US", CertIssuerSize) == 0) {
-                Print(L"Valid Issuer\n");
-              }
-              else {
-
-                Print(L"Invalid Issuer\n");
-              }
+              IssuerOk = IsKnownKekName(CertIssuer, CertIssuerSize, &Is2023);
+              Print(IssuerOk ? L"Valid Issuer\n" : L"Invalid Issuer\n");
             }
             FreePool(CertIssuer);
             CertIssuer = NULL;
-
           }
 
-          //SerialNumberSize
-
-          STATIC CONST UINT8 KEK2023Serial[] = {
-            0x33, 0x00, 0x00, 0x00, 0x13, 0x14, 0x16, 0xb8, 0x61, 0x6d, 0x82, 0x82, 0x4b, 0x00, 0x00, 0x00, 0x00, 0x00, 0x13 };
-
-          SerialNumberSize = 0;
-
-          X509GetSerialNumber(CertData, CertSize, NULL, &SerialNumberSize);
-          SerialNumber = AllocatePool(SerialNumberSize);
-          if (SerialNumber != NULL) {
-            if (X509GetSerialNumber(CertData, CertSize, SerialNumber, &SerialNumberSize)) {
-              if ((SerialNumberSize) == sizeof(KEK2023Serial) && CompareMem(SerialNumber, KEK2023Serial, sizeof(KEK2023Serial)) == 0) {
-                Print(L"Serial number is valid\n");
+          // ---- Serial number check (only meaningful for the 2023 cert) ----
+          if (SubjectOk && IssuerOk && Is2023) {
+            SerialNumberSize = 0;
+            X509GetSerialNumber(CertData, CertSize, NULL, &SerialNumberSize);
+            SerialNumber = AllocatePool(SerialNumberSize);
+            if (SerialNumber != NULL) {
+              if (X509GetSerialNumber(CertData, CertSize, SerialNumber, &SerialNumberSize)) {
+                if (SerialNumberSize == sizeof(KEK2023Serial) &&
+                  CompareMem(SerialNumber, KEK2023Serial, sizeof(KEK2023Serial)) == 0) {
+                  Print(L"Serial number is valid\n");
+                }
+                else {
+                  Print(L"Serial number is invalid\n");
+                }
               }
-              else {
-                Print(L"Serial number is invalid\n");
-              }
+              FreePool(SerialNumber);
+              SerialNumber = NULL;
             }
 
-            FreePool(SerialNumber);
-            SerialNumber = NULL;
-
-          }
-
-
-          FromSize = 0;
-          ToSize = 0;
-
-          X509GetValidity(CertData, CertSize, NULL, &FromSize, NULL, &ToSize);
-          From = AllocatePool(FromSize);
-          To = AllocatePool(ToSize);
-          if (From != NULL && To != NULL) {
-            if (X509GetValidity(CertData, CertSize, From, &FromSize, To, &ToSize)) {
-              STATIC CONST UINT8 KEK2023NotBefore[] = "230112000000Z";
-              STATIC CONST UINT8 KEK2023NotAfter[] = "250112000000Z";
-
-              if (CompareMem(From, KEK2023NotBefore, sizeof(KEK2023NotBefore) - 1) == 0 && CompareMem(To, KEK2023NotAfter, sizeof(KEK2023NotAfter) - 1) == 0) {
-                Print(L"Times are valid\n");
+            //  Validity window check only needed for 2023 cert
+            FromSize = 0;
+            ToSize = 0;
+            X509GetValidity(CertData, CertSize, NULL, &FromSize, NULL, &ToSize);
+            From = AllocatePool(FromSize);
+            To = AllocatePool(ToSize);
+            if (From != NULL && To != NULL) {
+              if (X509GetValidity(CertData, CertSize, From, &FromSize, To, &ToSize)) {
+                if (CompareMem(From, KEK2023NotBefore, sizeof(KEK2023NotBefore) - 1) == 0 &&
+                  CompareMem(To, KEK2023NotAfter, sizeof(KEK2023NotAfter) - 1) == 0) {
+                  Print(L"Times are valid\n");
+                }
+                else {
+                  Print(L"Times are not valid\n");
+                }
               }
-              else {
-                Print(L"Time are not valid\n");
-              }
-
+              FreePool(From);
+              FreePool(To);
+              From = NULL;
+              To = NULL;
             }
-            FreePool(From);
-            FreePool(To);
-            From = NULL;
-            To = NULL;
           }
 
           X509Free(X509Cert);
@@ -205,7 +243,7 @@ kekenum(
       SigData += SigList->SignatureSize;
     }
 
-    // Advance to next EFI_SIGNATURE_LIST
+    // move to next EFI_SIGNATURE_LIST
     Remaining -= SigList->SignatureListSize;
     SigList = (EFI_SIGNATURE_LIST*)((UINT8*)SigList + SigList->SignatureListSize);
   }
