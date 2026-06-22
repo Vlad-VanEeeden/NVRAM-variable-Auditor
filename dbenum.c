@@ -180,7 +180,7 @@ kekenum(
             Subject = NULL;
           }
 
-          // ---- Issuer check ----
+          //checks issuer
           CertIssuerSize = 0;
           X509GetIssuerName(CertData, CertSize, NULL, &CertIssuerSize);
           CertIssuer = AllocatePool(CertIssuerSize);
@@ -193,7 +193,7 @@ kekenum(
             CertIssuer = NULL;
           }
 
-          // ---- Serial number check (only meaningful for the 2023 cert) ----
+          //serial number check 
           if (SubjectOk && IssuerOk && Is2023) {
             SerialNumberSize = 0;
             X509GetSerialNumber(CertData, CertSize, NULL, &SerialNumberSize);
