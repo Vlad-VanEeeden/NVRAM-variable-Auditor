@@ -14,103 +14,137 @@ EntryPoint(
   IN EFI_SYSTEM_TABLE* SystemTable
 );
 
-
-STATIC CONST UINT8 MsKek2023SubjectIssuerDer[] = {
-  0x30, 0x5C, 0x31, 0x0B, 0x30, 0x09, 0x06, 0x03, 0x55, 0x04, 0x06, 0x13,
-  0x02, 0x55, 0x53, 0x31, 0x1E, 0x30, 0x1C, 0x06, 0x03, 0x55, 0x04, 0x0A,
-  0x13, 0x15, 0x4D, 0x69, 0x63, 0x72, 0x6F, 0x73, 0x6F, 0x66, 0x74, 0x20,
-  0x43, 0x6F, 0x72, 0x70, 0x6F, 0x72, 0x61, 0x74, 0x69, 0x6F, 0x6E, 0x31,
-  0x2D, 0x30, 0x2B, 0x06, 0x03, 0x55, 0x04, 0x03, 0x13, 0x24, 0x4D, 0x69,
-  0x63, 0x72, 0x6F, 0x73, 0x6F, 0x66, 0x74, 0x20, 0x43, 0x6F, 0x72, 0x70,
-  0x6F, 0x72, 0x61, 0x74, 0x69, 0x6F, 0x6E, 0x20, 0x4B, 0x45, 0x4B, 0x20,
-  0x32, 0x4B, 0x20, 0x43, 0x41, 0x20, 0x32, 0x30, 0x32, 0x33
+//
+// Baseline SHA-256 hashes captured from this machine's live "db" variable
+// via DumpMode on 2026-06-21. Cross-check these against Microsoft's
+// published CA list before relying on them for real attestation.
+//
+STATIC CONST UINT8 DbBaseline[][32] = {
+  // Entry 0 - CertSize=975
+  {
+    0xD4, 0x84, 0x73, 0x9D, 0xDD, 0x38, 0xE1, 0xB3,
+    0x81, 0x17, 0xCE, 0xC2, 0x09, 0xB7, 0xED, 0x12,
+    0x5F, 0x61, 0x93, 0x30, 0x52, 0xFE, 0x1F, 0x8A,
+    0x42, 0xFB, 0xB9, 0x5D, 0x38, 0x01, 0x71, 0x87
+  },
+  // Entry 1 - CertSize=955
+  {
+    0x3B, 0x70, 0x73, 0xDC, 0x02, 0x32, 0x19, 0x14,
+    0x5F, 0xF3, 0x3B, 0x51, 0x5F, 0xB0, 0xB9, 0xE1,
+    0xC1, 0x95, 0xE8, 0x1E, 0x3A, 0x8A, 0x72, 0x6D,
+    0x13, 0xFA, 0x75, 0x84, 0x08, 0x20, 0x40, 0x91
+  },
+  // Entry 2 - CertSize=1556
+  {
+    0x48, 0xE9, 0x9B, 0x99, 0x1F, 0x57, 0xFC, 0x52,
+    0xF7, 0x61, 0x49, 0x59, 0x9B, 0xFF, 0x0A, 0x58,
+    0xC4, 0x71, 0x54, 0x22, 0x9B, 0x9F, 0x8D, 0x60,
+    0x3A, 0xC4, 0x0D, 0x35, 0x00, 0x24, 0x85, 0x07
+  },
+  // Entry 3 - CertSize=1499
+  {
+    0xE8, 0xE9, 0x5F, 0x07, 0x33, 0xA5, 0x5E, 0x8B,
+    0xAD, 0x7B, 0xE0, 0xA1, 0x41, 0x3E, 0xE2, 0x3C,
+    0x51, 0xFC, 0xEA, 0x64, 0xB3, 0xC8, 0xFA, 0x6A,
+    0x78, 0x69, 0x35, 0xFD, 0xDC, 0xC7, 0x19, 0x61
+  },
+  // Entry 4 - CertSize=1454
+  {
+    0x07, 0x6F, 0x1F, 0xEA, 0x90, 0xAC, 0x29, 0x15,
+    0x5E, 0xBF, 0x77, 0xC1, 0x76, 0x82, 0xF7, 0x5F,
+    0x1F, 0xDD, 0x1B, 0xE1, 0x96, 0xDA, 0x30, 0x2D,
+    0xC8, 0x46, 0x1E, 0x35, 0x0A, 0x9A, 0xE3, 0x30
+  },
+  // Entry 5 - CertSize=1448
+  {
+    0xF6, 0x12, 0x4E, 0x34, 0x12, 0x5B, 0xEE, 0x3F,
+    0xE6, 0xD7, 0x9A, 0x57, 0x4E, 0xAA, 0x7B, 0x91,
+    0xC0, 0xE7, 0xBD, 0x9D, 0x92, 0x9C, 0x1A, 0x32,
+    0x11, 0x78, 0xEF, 0xD6, 0x11, 0xDA, 0xD9, 0x01
+  }
 };
 
-STATIC CONST UINT8 MsKek2011SubjectIssuerDer[] = {
-  0x30, 0x81, 0x80, 0x31, 0x0B, 0x30, 0x09, 0x06, 0x03, 0x55, 0x04, 0x06,
-  0x13, 0x02, 0x55, 0x53, 0x31, 0x13, 0x30, 0x11, 0x06, 0x03, 0x55, 0x04,
-  0x08, 0x13, 0x0A, 0x57, 0x61, 0x73, 0x68, 0x69, 0x6E, 0x67, 0x74, 0x6F,
-  0x6E, 0x31, 0x10, 0x30, 0x0E, 0x06, 0x03, 0x55, 0x04, 0x07, 0x13, 0x07,
-  0x52, 0x65, 0x64, 0x6D, 0x6F, 0x6E, 0x64, 0x31, 0x1E, 0x30, 0x1C, 0x06,
-  0x03, 0x55, 0x04, 0x0A, 0x13, 0x15, 0x4D, 0x69, 0x63, 0x72, 0x6F, 0x73,
-  0x6F, 0x66, 0x74, 0x20, 0x43, 0x6F, 0x72, 0x70, 0x6F, 0x72, 0x61, 0x74,
-  0x69, 0x6F, 0x6E, 0x31, 0x2A, 0x30, 0x28, 0x06, 0x03, 0x55, 0x04, 0x03,
-  0x13, 0x21, 0x4D, 0x69, 0x63, 0x72, 0x6F, 0x73, 0x6F, 0x66, 0x74, 0x20,
-  0x43, 0x6F, 0x72, 0x70, 0x6F, 0x72, 0x61, 0x74, 0x69, 0x6F, 0x6E, 0x20,
-  0x4B, 0x45, 0x4B, 0x20, 0x43, 0x41, 0x20, 0x32, 0x30, 0x31, 0x31
-};
-
-STATIC CONST UINT8 KEK2023Serial[] = {
-  0x33, 0x00, 0x00, 0x00, 0x13, 0x14, 0x16, 0xB8, 0x61, 0x6D, 0x82, 0x82,
-  0x4B, 0x00, 0x00, 0x00, 0x00, 0x00, 0x13
-};
-
-STATIC CONST UINT8 KEK2023NotBefore[] = "230112000000Z";
-STATIC CONST UINT8 KEK2023NotAfter[] = "250112000000Z";
-
+STATIC CONST UINTN DbBaselineCount = sizeof(DbBaseline) / sizeof(DbBaseline[0]);
 
 STATIC
 BOOLEAN
-IsKnownKekName(
-  IN  UINT8* NameDer,
-  IN  UINTN     NameDerSize,
-  OUT BOOLEAN* MatchedIs2023
+IsInBaseline(
+  IN CONST UINT8* CertData,
+  IN UINTN        CertSize
 )
 {
-  if (NameDerSize == sizeof(MsKek2023SubjectIssuerDer) &&
-    CompareMem(NameDer, MsKek2023SubjectIssuerDer, NameDerSize) == 0) {
-    *MatchedIs2023 = TRUE;
-    return TRUE;
+  UINT8 Digest[32];
+  UINTN i;
+
+  if (!Sha256HashAll(CertData, CertSize, Digest)) {
+    return FALSE;
   }
 
-  if (NameDerSize == sizeof(MsKek2011SubjectIssuerDer) &&
-    CompareMem(NameDer, MsKek2011SubjectIssuerDer, NameDerSize) == 0) {
-    *MatchedIs2023 = FALSE;
-    return TRUE;
+  for (i = 0; i < DbBaselineCount; i++) {
+    if (CompareMem(Digest, DbBaseline[i], sizeof(Digest)) == 0) {
+      return TRUE;
+    }
   }
-
   return FALSE;
 }
 
 EFI_STATUS
-kekenum(
+dbenum(
   UINTN* EntryCount
 )
 {
-  // C89 requirement in EDK2 (annoying)
   EFI_STATUS          Status;
-  UINT32              Attributes = 0;
-  UINTN               DataSize = 0;
-  VOID* DataBuffer = NULL;
-  EFI_SIGNATURE_LIST* SigList = NULL;
-  UINTN               Remaining = 0;
-  UINTN               Count = 0;
-  UINTN               i = 0;
-  UINTN               SigCount = 0;
-  UINT8* SigData = NULL;
-  UINTN               HeaderSize = 0;
-  UINTN               SubjectSize = 0;
-  UINT8* Subject = NULL;
-  VOID* X509Cert = NULL;
-  UINT8* CertData = NULL;
-  UINTN               CertSize = 0;
-  EFI_SIGNATURE_DATA* Entry = NULL;
-  UINT8* CertIssuer = NULL;
-  UINT8* SerialNumber = NULL;
-  UINTN               CertIssuerSize = 0;
-  UINTN               SerialNumberSize = 0;
-  UINTN               FromSize = 0;
-  UINTN               ToSize = 0;
-  UINT8* From = NULL;
-  UINT8* To = NULL;
-  BOOLEAN             SubjectOk = FALSE;
-  BOOLEAN             IssuerOk = FALSE;
-  BOOLEAN             Is2023 = FALSE;
+  UINT32              Attributes;
+  UINTN               DataSize;
+  VOID* DataBuffer;
+  EFI_SIGNATURE_LIST* SigList;
+  UINTN               Remaining;
+  UINTN               Count;
+  UINTN               i;
+  UINTN               SigCount;
+  UINT8* SigData;
+  UINTN               HeaderSize;
+  UINTN               SubjectSize;
+  UINT8* Subject;
+  UINT8* CertData;
+  UINTN               CertSize;
+  EFI_SIGNATURE_DATA* Entry;
+  UINTN               KnownCount;
+  UINTN               UnknownCount;
+
+  Attributes = 0;
+  DataSize = 0;
+  DataBuffer = NULL;
+  SigList = NULL;
+  Remaining = 0;
+  Count = 0;
+  SigCount = 0;
+  SigData = NULL;
+  HeaderSize = 0;
+  SubjectSize = 0;
+  Subject = NULL;
+  CertData = NULL;
+  CertSize = 0;
+  Entry = NULL;
+  KnownCount = 0;
+  UnknownCount = 0;
+
+  if (EntryCount == NULL) {
+    return EFI_INVALID_PARAMETER;
+  }
 
   *EntryCount = 0;
 
-  // First call is needed to get the buffer size
-  Status = gRT->GetVariable(L"KEK", &gEfiGlobalVariableGuid, &Attributes, &DataSize, NULL);
+  //
+  // First call: get buffer size
+  //
+  Status = gRT->GetVariable(
+    L"db",
+    &gEfiImageSecurityDatabaseGuid,
+    &Attributes,
+    &DataSize,
+    NULL
+  );
   if (Status != EFI_BUFFER_TOO_SMALL) {
     return Status;
   }
@@ -120,132 +154,115 @@ kekenum(
     return EFI_OUT_OF_RESOURCES;
   }
 
-  // Second call actually retrieves the data from the GetVariable function
-  Status = gRT->GetVariable(L"KEK", &gEfiGlobalVariableGuid, &Attributes, &DataSize, DataBuffer);
+  //
+  // Second call: retrieve data
+  //
+  Status = gRT->GetVariable(
+    L"db",
+    &gEfiImageSecurityDatabaseGuid,
+    &Attributes,
+    &DataSize,
+    DataBuffer
+  );
   if (EFI_ERROR(Status)) {
     FreePool(DataBuffer);
     return Status;
   }
 
+  //
   // Parse signature lists
+  //
   SigList = (EFI_SIGNATURE_LIST*)DataBuffer;
   Remaining = DataSize;
 
   while (Remaining >= sizeof(EFI_SIGNATURE_LIST)) {
 
-    // Validity check
     if (SigList->SignatureListSize < sizeof(EFI_SIGNATURE_LIST) ||
-      SigList->SignatureListSize > Remaining)
-    {
+      SigList->SignatureListSize > Remaining) {
+      break;
+    }
+
+    if (SigList->SignatureHeaderSize > SigList->SignatureListSize) {
       break;
     }
 
     HeaderSize = sizeof(EFI_SIGNATURE_LIST) + SigList->SignatureHeaderSize;
 
-    // Count signatures in this list
-    if (SigList->SignatureListSize > HeaderSize && SigList->SignatureSize > 0) {
+    if (SigList->SignatureListSize <= HeaderSize ||
+      SigList->SignatureSize == 0) {
+      SigCount = 0;
+    }
+    else {
       SigCount = (SigList->SignatureListSize - HeaderSize) / SigList->SignatureSize;
       Count += SigCount;
     }
-    else {
-      SigCount = 0;
-    }
 
-    // Signature data starts immediately after the header
     SigData = (UINT8*)SigList + HeaderSize;
 
     for (i = 0; i < SigCount; i++) {
       Entry = (EFI_SIGNATURE_DATA*)SigData;
+
+      if (SigList->SignatureSize <= sizeof(EFI_GUID)) {
+        SigData += SigList->SignatureSize;
+        continue;
+      }
+
       CertData = Entry->SignatureData;
       CertSize = SigList->SignatureSize - sizeof(EFI_GUID);
 
-      if (CompareGuid(&SigList->SignatureType, &gEfiCertX509Guid)) {
-
-        X509Cert = NULL;
-        if (X509ConstructCertificate(CertData, CertSize, (UINT8**)&X509Cert)) {
-
-          SubjectOk = FALSE;
-          IssuerOk = FALSE;
-
-          // ---- Subject check ----
+      if (IsInBaseline(CertData, CertSize)) {
+        Print(L"db: [OK] Cert is in baseline\n");
+        KnownCount++;
+      }
+      else {
+        if (CompareGuid(&SigList->SignatureType, &gEfiCertX509Guid)) {
           SubjectSize = 0;
           X509GetSubjectName(CertData, CertSize, NULL, &SubjectSize);
-          Subject = AllocatePool(SubjectSize);
-          if (Subject != NULL) {
-            if (X509GetSubjectName(CertData, CertSize, Subject, &SubjectSize)) {
-              SubjectOk = IsKnownKekName(Subject, SubjectSize, &Is2023);
-              Print(SubjectOk ? L"Valid Subject\n" : L"Invalid Subject\n");
-            }
-            FreePool(Subject);
-            Subject = NULL;
-          }
-
-          //checks issuer
-          CertIssuerSize = 0;
-          X509GetIssuerName(CertData, CertSize, NULL, &CertIssuerSize);
-          CertIssuer = AllocatePool(CertIssuerSize);
-          if (CertIssuer != NULL) {
-            if (X509GetIssuerName(CertData, CertSize, CertIssuer, &CertIssuerSize)) {
-              IssuerOk = IsKnownKekName(CertIssuer, CertIssuerSize, &Is2023);
-              Print(IssuerOk ? L"Valid Issuer\n" : L"Invalid Issuer\n");
-            }
-            FreePool(CertIssuer);
-            CertIssuer = NULL;
-          }
-
-          //serial number check 
-          if (SubjectOk && IssuerOk && Is2023) {
-            SerialNumberSize = 0;
-            X509GetSerialNumber(CertData, CertSize, NULL, &SerialNumberSize);
-            SerialNumber = AllocatePool(SerialNumberSize);
-            if (SerialNumber != NULL) {
-              if (X509GetSerialNumber(CertData, CertSize, SerialNumber, &SerialNumberSize)) {
-                if (SerialNumberSize == sizeof(KEK2023Serial) &&
-                  CompareMem(SerialNumber, KEK2023Serial, sizeof(KEK2023Serial)) == 0) {
-                  Print(L"Serial number is valid\n");
-                }
-                else {
-                  Print(L"Serial number is invalid\n");
-                }
+          if (SubjectSize > 0) {
+            Subject = AllocatePool(SubjectSize);
+            if (Subject != NULL) {
+              if (X509GetSubjectName(CertData, CertSize, Subject, &SubjectSize)) {
+                Print(L"db: [UNKNOWN] Subject: %a\n", Subject);
               }
-              FreePool(SerialNumber);
-              SerialNumber = NULL;
-            }
-
-            //  Validity window check only needed for 2023 cert
-            FromSize = 0;
-            ToSize = 0;
-            X509GetValidity(CertData, CertSize, NULL, &FromSize, NULL, &ToSize);
-            From = AllocatePool(FromSize);
-            To = AllocatePool(ToSize);
-            if (From != NULL && To != NULL) {
-              if (X509GetValidity(CertData, CertSize, From, &FromSize, To, &ToSize)) {
-                if (CompareMem(From, KEK2023NotBefore, sizeof(KEK2023NotBefore) - 1) == 0 &&
-                  CompareMem(To, KEK2023NotAfter, sizeof(KEK2023NotAfter) - 1) == 0) {
-                  Print(L"Times are valid\n");
-                }
-                else {
-                  Print(L"Times are not valid\n");
-                }
+              else {
+                Print(L"db: [UNKNOWN] X.509 subject parse failed\n");
               }
-              FreePool(From);
-              FreePool(To);
-              From = NULL;
-              To = NULL;
+              FreePool(Subject);
+              Subject = NULL;
             }
           }
-
-          X509Free(X509Cert);
-          X509Cert = NULL;
+          else {
+            Print(L"db: [UNKNOWN] X.509 subject size query failed\n");
+          }
         }
+        else {
+          Print(L"db: [UNKNOWN] Non-X.509 entry (SignatureType not gEfiCertX509Guid)\n");
+        }
+
+        UnknownCount++;
       }
 
       SigData += SigList->SignatureSize;
     }
 
-    // move to next EFI_SIGNATURE_LIST
     Remaining -= SigList->SignatureListSize;
     SigList = (EFI_SIGNATURE_LIST*)((UINT8*)SigList + SigList->SignatureListSize);
+  }
+
+  if (UnknownCount > 0) {
+    Print(L"db: [ALERT] %u unknown cert(s) found - possible rogue additions\n",
+      (UINT32)UnknownCount);
+  }
+
+  if (KnownCount != DbBaselineCount) {
+    Print(L"db: [ALERT] Expected %u baseline certs, found %u\n",
+      (UINT32)DbBaselineCount,
+      (UINT32)KnownCount);
+  }
+
+  if (KnownCount == DbBaselineCount && UnknownCount == 0) {
+    Print(L"db: [OK] All %u baseline certs present, no unknown entries\n",
+      (UINT32)DbBaselineCount);
   }
 
   *EntryCount = Count;
@@ -261,15 +278,6 @@ EntryPoint(
   IN EFI_SYSTEM_TABLE* SystemTable
 )
 {
-  EFI_STATUS  Status;
-  UINTN       EntryCount = 0;
-
-  Status = kekenum(&EntryCount);
-  if (EFI_ERROR(Status)) {
-    Print(L"KEK enumeration failed: %r\n", Status);
-    return Status;
-  }
-
-  Print(L"KEK entries found: %d\n", EntryCount);
-  return EFI_SUCCESS;
+  UINTN EntryCount;
+  return dbenum(&EntryCount);
 }
