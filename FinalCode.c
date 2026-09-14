@@ -14,7 +14,7 @@
 
 
 STATIC CONST UINT8 DbBaseline[][32] = {
-  /* Entry 0 – CertSize=975  */
+ 
   { 0xD4,0x84,0x73,0x9D,0xDD,0x38,0xE1,0xB3,
     0x81,0x17,0xCE,0xC2,0x09,0xB7,0xED,0x12,
     0x5F,0x61,0x93,0x30,0x52,0xFE,0x1F,0x8A,
@@ -1999,9 +1999,8 @@ ReadLine(
   Buf[0] = L'\0';
 
   for (;;) {
-    /* Wait for a key. */
     while (gST->ConIn->ReadKeyStroke(gST->ConIn, &Key) == EFI_NOT_READY) {
-      gBS->Stall(10000); /* 10 ms */
+      gBS->Stall(10000); 
     }
 
     if (Key.UnicodeChar == CHAR_CARRIAGE_RETURN ||
@@ -2014,7 +2013,7 @@ ReadLine(
       if (Pos > 0) {
         Pos--;
         Buf[Pos] = L'\0';
-        /* Erase the character on screen: backspace, space, backspace. */
+
         Print(L"\b \b");
       }
       continue;
@@ -2028,9 +2027,7 @@ ReadLine(
   }
 }
 
-/**
-  Print an EFI_GUID using the standard %g format specifier.
-**/
+
 STATIC
 VOID
 PrintGuid(
@@ -2143,7 +2140,7 @@ AttributeEnum(
     DataSize = 0;
     DataBuffer = NULL;
 
-    /* First call – obtain required buffer size. */
+ 
     Status = gRT->GetVariable(
       VarsToTest[i].Name,
       VarsToTest[i].Guid,
@@ -2163,7 +2160,7 @@ AttributeEnum(
       continue;
     }
 
-    /* Second call – retrieve data and populate Attributes. */
+   
     Status = gRT->GetVariable(
       VarsToTest[i].Name,
       VarsToTest[i].Guid,
@@ -2210,7 +2207,7 @@ Securebootenum(
 
   Print(L"\n=== SecureBoot Validation ===\n");
 
-  /* Probe for size. */
+ 
   Status = gRT->GetVariable(
     L"SecureBoot",
     &gEfiGlobalVariableGuid,
@@ -2423,7 +2420,7 @@ kekenum(
 
   Print(L"\n=== KEK Validation ===\n");
 
-  /* Probe size. */
+
   Status = gRT->GetVariable(
     L"KEK",
     &gEfiGlobalVariableGuid,
@@ -2490,7 +2487,6 @@ kekenum(
           IssuerOk = FALSE;
           Is2023 = FALSE;
 
-          /* Subject */
           SubjectSize = 0;
           X509GetSubjectName(CertData, CertSize, NULL, &SubjectSize);
           Subject = AllocatePool(SubjectSize);
@@ -2504,7 +2500,7 @@ kekenum(
             Subject = NULL;
           }
 
-          /* Issuer */
+        
           CertIssuerSize = 0;
           X509GetIssuerName(CertData, CertSize, NULL, &CertIssuerSize);
           CertIssuer = AllocatePool(CertIssuerSize);
@@ -2519,10 +2515,10 @@ kekenum(
             CertIssuer = NULL;
           }
 
-          /* Additional checks only for the 2023 cert */
+        
           if (SubjectOk && IssuerOk && Is2023) {
 
-            /* Serial number */
+         
             SerialNumberSize = 0;
             X509GetSerialNumber(CertData, CertSize, NULL, &SerialNumberSize);
             SerialNumber = AllocatePool(SerialNumberSize);
@@ -2540,7 +2536,7 @@ kekenum(
               SerialNumber = NULL;
             }
 
-            /* Validity window */
+            
             FromSize = 0;
             ToSize = 0;
             X509GetValidity(CertData, CertSize, NULL, &FromSize, NULL, &ToSize);
@@ -2922,7 +2918,7 @@ dbxenum(
       EntryData = Entry->SignatureData;
       EntryDataSize = SigList->SignatureSize - sizeof(EFI_GUID);
 
-      // For raw SHA-256 hashes copy directly; otherwise hash the entry.
+    
       if (IsHashType && EntryDataSize == 32) {
         CopyMem(Digest, EntryData, 32);
       }
@@ -3129,7 +3125,7 @@ UefiMain(
     }
 
     if (StrCmp(Input, L"") == 0) {
-      /* Empty input – re-prompt silently. */
+    
       continue;
     }
 
